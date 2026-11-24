@@ -1,0 +1,47 @@
+spring:
+  application:
+    name: worker
+  main:
+    web-application-type: none
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:tutoria}
+    password: ${SPRING_RABBITMQ_PASSWORD:tutoria}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 1
+        default-requeue-rejected: false
+        missing-queues-fatal: false
+  ai:
+    openai:
+      # Sem chave o worker sobe; a OpenAI responde 401 -> ERRO amigavel (nao transitorio).
+      api-key: ${OPENAI_API_KEY:sk-nao-configurada}
+      chat:
+        model: ${OPENAI_MODEL:gpt-4.1-mini}
+        # teto de custo por resposta (tokens gerados pela LLM)
+        max-completion-tokens: ${OPENAI_MAX_TOKENS:1500}
+      timeout: 60s
+      # Spring AI 2.1 usa o SDK openai-java, que tem retry proprio (padrao 3): desligado para que
+      # SO o retry explicito do worker (TutorService) tenha efeito.
+      max-retries: 0
+    retry:
+      # Contrato: retry interno do Spring AI reduzido a 1 tentativa (inerte no 2.1.0: o modulo
+      # spring-ai-retry nao esta no classpath; mantido por compatibilidade com o contrato).
+      max-attempts: 1
+
+tutoria:
+  worker:
+    concurrency: ${WORKER_CONCURRENCY:2}
+  retry:
+    max-tentativas: 3
+    intervalo-ms: 2000
+
+logging:
+  level:
+    br.uff.tutoria: INFO

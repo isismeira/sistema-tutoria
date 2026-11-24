@@ -1,0 +1,9 @@
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+tutoria:
+  retry:
+    max-tentativas: 3
+    intervalo-ms: 5

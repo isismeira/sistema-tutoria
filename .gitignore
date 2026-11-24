@@ -1,0 +1,20 @@
+# Segredos locais
+.env
+
+# Build
+**/target/
+**/node_modules/
+frontend/dist/
+
+# Artefatos de trabalho/ferramentas
+.workflow/
+.playwright-mcp/
+
+# SO e IDEs
+.DS_Store
+.idea/
+.vscode/
+*.iml
+.classpath
+.project
+.settings/

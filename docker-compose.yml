@@ -1,0 +1,64 @@
+name: sistema-tutoria
+
+# Só o front-end (nginx, porta 3000) fica exposto na rede. RabbitMQ e gateway escutam apenas em
+# 127.0.0.1 no host (para depuração local); entre si os serviços usam a rede interna do compose.
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq # o diretório de dados do RabbitMQ depende do nome do nó; fixo = dados persistem entre recriações
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-tutoria}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-tutoria}
+    ports:
+      - "127.0.0.1:5672:5672"   # AMQP (para rodar gateway/worker fora do Docker)
+      - "127.0.0.1:15672:15672" # painel de gerenciamento: http://localhost:15672
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq # filas duráveis + mensagens persistentes sobrevivem a restart
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  gateway:
+    build: ./gateway
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-tutoria}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-tutoria}
+      # vazio = o gateway gera uma chave aleatória a cada boot (usuários também vivem só em memória)
+      JWT_SECRET: ${JWT_SECRET:-}
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080" # mude GATEWAY_PORT se a 8080 já estiver ocupada
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    build: ./worker
+    environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-tutoria}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASS:-tutoria}
+      # variável vazia anularia o default do Spring; sem chave, o worker sobe e responde status ERRO
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-sk-nao-configurada}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_MAX_TOKENS: ${OPENAI_MAX_TOKENS:-1500}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    # escale com: docker compose up --scale worker=3
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+
+volumes:
+  rabbitmq-data:

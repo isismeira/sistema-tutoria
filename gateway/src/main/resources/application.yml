@@ -1,0 +1,51 @@
+server:
+  port: 8080
+  # X-Forwarded-For do nginx -> request.getRemoteAddr() (rate limit por IP)
+  forward-headers-strategy: native
+
+spring:
+  application:
+    name: gateway
+  rabbitmq:
+    # Sobrescreva via SPRING_RABBITMQ_HOST / _PORT / _USERNAME / _PASSWORD
+    host: localhost
+    port: 5672
+    username: tutoria
+    password: tutoria
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: auto
+        prefetch: 1
+        default-requeue-rejected: false
+        # Sobrescrevível por SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP=false (testes, sem broker)
+        auto-startup: true
+
+tutoria:
+  jwt:
+    # Vazio = chave aleatória por boot (WARN no log). Se definido, >= 32 bytes.
+    secret: ${JWT_SECRET:}
+    issuer: sistema-tutoria
+    ttl-seconds: 3600
+  cors:
+    origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
+  users:
+    seed-username: ${TUTORIA_SEED_USERNAME:aluno}
+    seed-password: ${TUTORIA_SEED_PASSWORD:aluno123}
+  rate-limit:
+    perguntas-por-minuto: ${TUTORIA_RATE_LIMIT_PERGUNTAS_POR_MINUTO:5}
+    global-perguntas-por-minuto: ${TUTORIA_RATE_LIMIT_GLOBAL_PERGUNTAS_POR_MINUTO:30}
+    login-por-minuto: ${TUTORIA_RATE_LIMIT_LOGIN_POR_MINUTO:10}
+    registro-por-minuto-ip: ${TUTORIA_RATE_LIMIT_REGISTRO_POR_MINUTO_IP:20}
+  publicacao:
+    timeout-ms: 5000
+  sse:
+    heartbeat-ms: 20000
+    max-streams-por-usuario: 5
+
+logging:
+  level:
+    br.uff.tutoria: INFO
